@@ -79,9 +79,12 @@ its blended rate suggests for cache-heavy agent workloads.
 `config_name` is what `agents.spawn` takes; the alias is what `/model` and
 `--model` take. See `MATRIX.md` for the full generated list.
 
+GLM 5.4 has no hosted alias: the included tier refuses `zai-glm-5-4` with
+`This model is not available in your subscription tier` (`tier_not_allowed`,
+code 1910), and the model catalogue does not list it. Only `api-glm-5-4` exists.
+
 | Our alias | config_name prefix | AA index | Blended € | Notes |
 | --- | --- | --- | --- | --- |
-| `glm-5-4` | `spawn-glm-5-4-*` | 42 | 1.828 | strongest, 1M ctx, vision, levels low/high/max |
 | `api-glm-5-4` | `spawn-api-glm-5-4-*` | 42 | 1.828 | same model, API-key billing |
 | `api-deepseek` | `spawn-api-deepseek-*` | 32 | 0.446 | 1M ctx, levels none/low/high/max, cheapest top-tier |
 | `api-glm-5-3` | `spawn-api-glm-5-3-*` | 32 | 1.828 | dominated by GLM-5.4 except cached input €0.119 |

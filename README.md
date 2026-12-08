@@ -68,6 +68,20 @@ rollback, written for an agent to execute.
 - MCP server paths, project folders, and the API key differ per machine: they are
   not in this repo on purpose. The fragment carries only providers and models.
 
+## Known limits
+
+- GLM 5.4 is API-key only. `zai-glm-5-4` on the included tier answers
+  `This model is not available in your subscription tier` (`tier_not_allowed`,
+  code 1910), and the model catalogue does not list it, so this kit ships no
+  hosted GLM 5.4 entry. If the catalogue starts listing it, that entry appears by
+  itself; do not hand-add a hosted one.
+- The API-key route needs budget on the key. With none, even
+  `mistral-small-latest` answers `You need a subscription to access this API.`
+  (`billing_no_api_budget_configured`, code 2314).
+- A provider that sets `api_key_env_var` authorises every one of its models with
+  that key. `mistral-apikey` sets it on purpose; a hosted route must leave it unset
+  so Vibe uses the sign-in credential instead.
+
 ## Requirements
 
 Windows 10/11, Python 3.11+, Git for Windows (its `openssl.exe` is what

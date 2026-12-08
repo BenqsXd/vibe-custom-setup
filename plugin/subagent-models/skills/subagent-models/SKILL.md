@@ -57,7 +57,7 @@ Starting points, for case 2 only:
 | Bulk mechanical work, many small files, extraction | `spawn-api-glm-5-3-flash-high` | 138.7 pts/€, 1M ctx, vision — best value |
 | Long-context reading over a whole repo or big logs | `spawn-api-deepseek-high` | 1M ctx, AA 32, cheapest top-tier, cache-cheap at €0.00595/M |
 | Cheap triage where quality barely matters | `spawn-ministral-3b-2512-default` | €0.085 blended, 128k ctx |
-| Included usage, no API billing | `spawn-glm-5-4-high` | same model as `api-glm-5-4`, billed as included Vibe usage |
+| Included usage, no API billing | `spawn-mistral-large-4-0-default` | strongest model the included tier serves; GLM 5.4 is not offered there |
 
 Rules that come straight from the data:
 
@@ -113,7 +113,11 @@ files behind, so prune by hand (`spawn-*` that `MATRIX.md` no longer lists).
   `[[providers]]`; the agent file only names the provider, model, and effort.
 - A subagent cannot change its own model or effort mid-run, and `agents.spawn`
   cannot override them per call.
-- `api-*` aliases bill the Mistral API key through the MITM proxy; `glm-5-4` and
-  every catalog model bill included Vibe usage. Pick accordingly.
+- `api-*` aliases bill the Mistral API key through the MITM proxy; catalog models
+  bill included Vibe usage. Pick accordingly.
+- GLM 5.4 exists only as `api-glm-5-4`. The included tier refuses `zai-glm-5-4`
+  with `This model is not available in your subscription tier`, so the kit ships
+  no hosted alias for it. If the catalogue starts listing it, a hosted entry
+  appears by itself.
 - Prices in `ROUTING.md` are Mistral API list prices, so they describe the
   `api-*` route only; included-usage models cost nothing per token.

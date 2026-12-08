@@ -19,12 +19,11 @@ import ssl
 import subprocess
 import sys
 import tomllib
-import urllib.request
 from pathlib import Path
 
 MARKER = "subagent-models:subagent-models"
 HOST = "api.mistral.ai"
-EXPECTED_BLOCKS = 22
+EXPECTED_BLOCKS = 21
 
 
 def expected_agent_count(config: dict) -> int:
@@ -151,7 +150,9 @@ def check_machine(home: Path, report: Report) -> None:
     hosts = Path(os.environ.get("SystemRoot", r"C:/Windows")) / "System32/drivers/etc/hosts"
     if hosts.exists():
         entry = f"127.0.0.1 {HOST}"
-        report.check("hosts redirects api.mistral.ai", entry in hosts.read_text(errors="replace"), entry)
+        present = entry in hosts.read_text(errors="replace")
+        report.check("hosts redirects api.mistral.ai", present,
+                     entry if present else "missing: the API-key route is OFF (elevated apply.cmd re-enables it)")
     else:
         report.skip("hosts redirect", f"{hosts} not found")
 
@@ -184,6 +185,11 @@ def ca_thumbprint(ca: Path) -> str:
 
 
 def check_proxy(home: Path, report: Report) -> None:
+    """Talk to the proxy on 127.0.0.1 directly.
+
+    Not through DNS: with no hosts entry, api.mistral.ai resolves to the real
+    origin, and a URL-based check would test Cloudflare instead of the proxy.
+    """
     ca = home / "apikey-mitm" / "certs" / "ca.crt"
     context = ssl.create_default_context(cafile=str(ca)) if ca.is_file() else ssl.create_default_context()
     try:
@@ -193,12 +199,25 @@ def check_proxy(home: Path, report: Report) -> None:
         report.check("proxy listening on 127.0.0.1:443", False, "start proxy.py")
         return
     report.check("proxy listening on 127.0.0.1:443", True)
+    crlf = bytes([13, 10])
+    request = crlf.join([b"GET /__proxy/health HTTP/1.1", b"Host: " + HOST.encode(),
+                         b"Connection: close", b"", b""])
     try:
-        with urllib.request.urlopen(f"https://{HOST}/__proxy/health", context=context, timeout=5) as response:
-            body = response.read().decode("utf-8", "replace").strip()
-        report.check("proxy answers /__proxy/health with the CA trusted", '"proxy":"ok"' in body, body)
+        with socket.create_connection(("127.0.0.1", 443), timeout=5) as raw:
+            with context.wrap_socket(raw, server_hostname=HOST) as tls:
+                tls.sendall(request)
+                body = b""
+                while True:
+                    chunk = tls.recv(4096)
+                    if not chunk:
+                        break
+                    body += chunk
+        payload = body.split(crlf + crlf)[-1]
+        report.check("proxy answers /__proxy/health with the CA trusted", b'"proxy":"ok"' in payload,
+                     payload[:120].decode("utf-8", "replace"))
     except Exception as error:  # noqa: BLE001 - report any failure verbatim
-        report.check("proxy answers /__proxy/health with the CA trusted", False, f"{type(error).__name__}: {error}")
+        report.check("proxy answers /__proxy/health with the CA trusted", False,
+                     f"{type(error).__name__}: {error}")
 
 
 def main(argv: list[str] | None = None) -> int:

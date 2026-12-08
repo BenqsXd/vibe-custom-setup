@@ -11,9 +11,6 @@
 | `spawn-ministral-3b-2512-default` | `ministral-3b-2512` | default |
 | `spawn-codestral-2508-default` | `codestral-2508` | default |
 | `spawn-voxtral-small-2507-default` | `voxtral-small-2507` | default |
-| `spawn-glm-5-4-low` | `glm-5-4` | low |
-| `spawn-glm-5-4-high` | `glm-5-4` | high |
-| `spawn-glm-5-4-max` | `glm-5-4` | max |
 | `spawn-api-deepseek-none` | `api-deepseek` | none |
 | `spawn-api-deepseek-low` | `api-deepseek` | low |
 | `spawn-api-deepseek-high` | `api-deepseek` | high |

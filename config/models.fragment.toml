@@ -81,21 +81,6 @@ supports_images = false
 alias = "voxtral-small-2507"
 
 [[models]]
-name = "zai-glm-5-4"
-provider = "mistral"
-display_name = "GLM 5.4 (Mistral Hosted)"
-max_context_length = 1048576
-auto_compact_threshold = 1024576
-supports_images = true
-thinking_levels = [
-    "low",
-    "high",
-    "max",
-]
-thinking = "high"
-alias = "glm-5-4"
-
-[[models]]
 name = "deepseek-v4-1-flash-1017"
 provider = "mistral-apikey"
 alias = "api-deepseek"
@@ -116,7 +101,7 @@ name = "zai-glm-5-4"
 provider = "mistral-apikey"
 alias = "api-glm-5-4"
 display_name = "GLM 5.4 (API key)"
-thinking = "high"
+thinking = "max"
 thinking_levels = [
     "low",
     "high",
@@ -208,30 +193,72 @@ name = "mistral-large-4-0"
 provider = "mistral"
 max_context_length = 1048576
 auto_compact_threshold = 1024576
+alias = "mistral-large-4-0"
 
 [[models]]
 name = "mistral-medium-latest"
 provider = "mistral"
 max_context_length = 262144
 auto_compact_threshold = 238144
+alias = "mistral-medium-latest"
 
 [[models]]
 name = "zai-glm-5-3"
 provider = "mistral"
 max_context_length = 1048576
 auto_compact_threshold = 1024576
+alias = "zai-glm-5-3"
 
 [[models]]
 name = "zai-glm-5-3-flash"
 provider = "mistral"
 max_context_length = 1048576
 auto_compact_threshold = 1024576
+alias = "zai-glm-5-3-flash"
 
 [[models]]
 name = "zai-glm-5-3-flash-vibe-free"
 provider = "mistral"
 max_context_length = 262144
 auto_compact_threshold = 238144
+alias = "zai-glm-5-3-flash-vibe-free"
+
+[[mcp_servers]]
+name = "mistral_images"
+transport = "stdio"
+command = "C:\\Users\\ben4i\\AppData\\Local\\VibeCodeImageTool\\venv\\Scripts\\python.exe"
+args = [
+    "C:\\Users\\ben4i\\AppData\\Local\\VibeCodeImageTool\\mistral_images.py",
+]
+tool_timeout_sec = 300
+
+[[mcp_servers]]
+name = "open_computer_use"
+transport = "stdio"
+command = "C:/Users/ben4i/AppData/Roaming/npm/node_modules/open-computer-use/dist/windows/amd64/open-computer-use.exe"
+args = [
+    "mcp",
+]
+tool_timeout_sec = 300
+
+[[mcp_servers]]
+args = [
+    "mcp",
+]
+command = "D:\\craft anything\\craft-anything-cli.exe"
+name = "craft-anything"
+transport = "stdio"
+tool_timeout_sec = 300
+
+[[mcp_servers]]
+name = "ghidra"
+transport = "stdio"
+command = "C:/Users/ben4i/.local/bin/bridge-mcp-ghidra.exe"
+args = [
+    "--transport",
+    "stdio",
+]
+tool_timeout_sec = 300
 
 [[providers]]
 name = "mistral"
@@ -244,4 +271,6 @@ name = "mistral-apikey"
 api_base = "https://api.mistral.ai/v1"
 api_key_env_var = "MISTRAL_API_KEY"
 backend = "mistral"
-extra_headers = { "x-vibe-billing" = "apikey" }
+
+[providers.extra_headers]
+x-vibe-billing = "apikey"

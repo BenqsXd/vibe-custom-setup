@@ -82,7 +82,7 @@ ls ~/.vibe/apikey-mitm/certs
 ls ~/.vibe/agents | grep -c '^spawn-'
 ```
 
-Expected: `22 2`, five files in `certs`, 39 agent files.
+Expected: `21 2`, five files in `certs`, 36 agent files.
 
 ## Phase 2 — machine trust and hosts (human, elevated)
 
@@ -159,16 +159,18 @@ python tools/verify.py
 Every line must read `PASS`. The script checks: config parses, both providers
 exist, the `x-vibe-billing` marker is on `mistral-apikey`, 22 model blocks with
 `max_context_length` pinned and `auto_compact_threshold` at
-`cap - 24000` (¾ of the cap below 75k), the five plugin files, that the skill
+`cap - 24000` (¾ of the cap below 75k), the plugin files, that the skill
 still states the inherit-by-default rule, that `AGENTS.md` points at the skill,
-39 valid agent files whose `active_model` names a configured alias, the hosts
+36 valid agent files whose `active_model` names a configured alias, the hosts
 entry, the CA in the root store, `.env` presence, and the proxy health endpoint
 through the minted CA.
 
 Smoke test in Vibe, in a **new** session:
 
-1. The model menu lists `GLM 5.4 (Mistral Hosted)`, `GLM 5.4 (API key)`,
-   `GLM 5.3 (API key)`, `Mistral Small 4 (API key)`, `Codestral (API key)`.
+1. The model menu lists `GLM 5.4 (API key)`, `GLM 5.3 (API key)`,
+   `GLM 5.3 Flash (API key)`, `Mistral Small 4 (API key)`, `Codestral (API key)`.
+   `GLM 5.4 (Mistral Hosted)` must not be offered: the included tier refuses
+   `zai-glm-5-4` with `This model is not available in your subscription tier`.
 2. A subagent can take another model: ask for
    `spawn-api-glm-5-4-max`, and confirm the child's answer while the session runs
    on a different model.

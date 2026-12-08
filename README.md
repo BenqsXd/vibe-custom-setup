@@ -27,6 +27,7 @@ independently but designed to work together:
 
 ```text
 mod/apikey-mitm/       proxy.py, make_certs.py, apply.cmd, rollback.cmd
+mod/desktop-launchers/ four .cmd files: install, start, stop, remove
 mod/apikey-relay/      relay.py, relay.cmd  (reference only)
 config/                models.fragment.toml, AGENTS.md
 plugin/subagent-models/  plugin.json, skills/, scripts/gen_agents.py
@@ -51,6 +52,10 @@ Then, manually and in this order:
 3. `python "%USERPROFILE%\.vibe\apikey-mitm\proxy.py"` — keep it running for
    every `api-*` model.
 4. Restart Vibe Desktop, then `python tools/verify.py`.
+
+Or skip steps 2 and 3 by double-clicking `mod/desktop-launchers/1 - INSTALL once
+(admin).cmd` and then `2 - START api billing.cmd`; they wrap the same scripts and
+handle the UAC prompt themselves.
 
 `SETUP.md` has the same steps with expected output, failure branches, and
 rollback, written for an agent to execute.

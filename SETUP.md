@@ -94,6 +94,9 @@ Run in an elevated shell:
 ```
 
 It installs `certs/ca.crt` into the machine root store and appends
+
+Or let the human double-click `mod/desktop-launchers/1 - INSTALL once (admin).cmd`
+from the repo: it elevates itself and calls the same script.
 `127.0.0.1 api.mistral.ai` to `C:\Windows\System32\drivers\etc\hosts`. Both are
 machine-wide. Tell them plainly:
 
@@ -134,6 +137,8 @@ python "%USERPROFILE%\.vibe\apikey-mitm\proxy.py"
 ```
 
 It must stay running for every `api-*` model. It prints one line with the key
+The human can start it by double-clicking `mod/desktop-launchers/2 - START api
+billing.cmd` and stop it with `3 - STOP api billing.cmd`.
 fingerprint, never the key. Health check from another shell:
 
 ```bash

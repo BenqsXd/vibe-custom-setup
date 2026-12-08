@@ -233,33 +233,6 @@ provider = "mistral"
 max_context_length = 262144
 auto_compact_threshold = 238144
 
-[[mcp_servers]]
-name = "mistral_images"
-transport = "stdio"
-command = "C:\\Users\\ben4i\\AppData\\Local\\VibeCodeImageTool\\venv\\Scripts\\python.exe"
-args = [
-    "C:\\Users\\ben4i\\AppData\\Local\\VibeCodeImageTool\\mistral_images.py",
-]
-tool_timeout_sec = 300
-
-[[mcp_servers]]
-name = "open_computer_use"
-transport = "stdio"
-command = "C:/Users/ben4i/AppData/Roaming/npm/node_modules/open-computer-use/dist/windows/amd64/open-computer-use.exe"
-args = [
-    "mcp",
-]
-tool_timeout_sec = 300
-
-[[mcp_servers]]
-args = [
-    "mcp",
-]
-command = "D:\\craft anything\\craft-anything-cli.exe"
-name = "craft-anything"
-transport = "stdio"
-tool_timeout_sec = 300
-
 [[providers]]
 name = "mistral"
 api_base = "https://api.mistral.ai/v1"
@@ -272,13 +245,3 @@ api_base = "https://api.mistral.ai/v1"
 api_key_env_var = "MISTRAL_API_KEY"
 backend = "mistral"
 extra_headers = { "x-vibe-billing" = "apikey" }
-
-[[mcp_servers]]
-name = "ghidra"
-transport = "stdio"
-command = "C:/Users/ben4i/.local/bin/bridge-mcp-ghidra.exe"
-args = [
-    "--transport",
-    "stdio",
-]
-tool_timeout_sec = 300

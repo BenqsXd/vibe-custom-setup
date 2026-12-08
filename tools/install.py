@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,8 @@ FRAGMENT = REPO / "config" / "models.fragment.toml"
 PLUGIN = REPO / "plugin" / "subagent-models"
 MOD = REPO / "mod" / "apikey-mitm"
 AGENTS_MARKER = "subagent-models:subagent-models"
+HEADER_RE = re.compile(r"^\[\[?[\w.\-]+\]\]?\s*(#.*)?$")
+BLOCK_HEADERS = ("[[providers]]", "[[models]]")
 
 
 def vibe_home() -> Path:
@@ -38,15 +41,23 @@ def vibe_home() -> Path:
 
 
 def split_blocks(text: str) -> list[tuple[str, str]]:
-    """Return [(header, block_text)] for every [[providers]] / [[models]] block."""
+    """Return [(header, block_text)] for every [[providers]] / [[models]] block.
+
+    A block ends at the next table header of any kind, so a table the fragment
+    happens to carry after the last model (`[[mcp_servers]]`, say) can never
+    ride along inside that model block and land in config.toml.
+    """
     lines = text.split("\n")
-    starts = [i for i, line in enumerate(lines) if line.strip() in ("[[providers]]", "[[models]]")]
+    starts = [i for i, line in enumerate(lines) if HEADER_RE.match(line.strip())]
     blocks = []
     for index, start in enumerate(starts):
+        header = lines[start].strip()
+        if header not in BLOCK_HEADERS:
+            continue
         end = starts[index + 1] if index + 1 < len(starts) else len(lines)
         chunk = "\n".join(lines[start:end]).strip("\n")
         if chunk.strip():
-            blocks.append((lines[start].strip(), chunk))
+            blocks.append((header, chunk))
     return blocks
 
 

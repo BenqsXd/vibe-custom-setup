@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "subagent-models",
+  "version": "1.0.0",
+  "description": "Spawn subagents on a different model and thinking level than the session.",
+  "author": { "name": "ben4i" },
+  "keywords": ["subagents", "models", "thinking"],
+  "extensions": {
+    "ai.mistral.vibe": {
+      "schemaVersion": 1,
+      "displayName": "Subagent Models",
+      "toolNamespace": "subagentModels"
+    }
+  }
+}

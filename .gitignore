@@ -1,0 +1,12 @@
+certs/
+*.key
+*.pem
+*.crt
+*.srl
+.env
+.env.*
+config.toml
+config.toml.*
+hosts.bak
+__pycache__/
+*.pyc

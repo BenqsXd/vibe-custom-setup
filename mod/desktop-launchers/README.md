@@ -13,25 +13,36 @@ calls the real script in `%USERPROFILE%\.vibe\apikey-mitm\`, so run
 | `4 - REMOVE (admin).cmd` | yes | `rollback.cmd` | removes the CA and the hosts entry, then reminds about the keys and the config |
 
 Launchers 1 and 4 re-launch themselves through `Start-Process -Verb RunAs` when
-the window is not elevated, so the UAC prompt appears on their own.
+the window is not elevated, so the UAC prompt appears on their own. Both check
+that `apply.cmd` or `rollback.cmd` exists before asking for elevation.
 
-`2 - START` refuses to start when the hosts entry is missing, because a proxy
-with no redirect receives no traffic. It also resolves python in this order:
-`%USERPROFILE%\.vibepikey-mitm\python\python.exe`, scoop
-(`scooppps\python\current\python.exe`, then `scoop\shims\python.exe`),
-`%USERPROFILE%\.localin\python.exe`, any `%LOCALAPPDATA%\Programs\Python\Python3*`,
-then `where python`. A path under `WindowsApps` is rejected: that is the Microsoft
-Store stub, which opens the Store instead of running the script. On a machine with
-no usable interpreter, drop one at `%USERPROFILE%\.vibepikey-mitm\python\python.exe`.
+## Python lookup
 
-`2 - START` exits without starting a second copy when port 443 is already held by
-python, and refuses to run when another program holds it. `3 - STOP` refuses to
-kill a process on port 443 whose image name does not start with `python`, so an
-unrelated service that grabbed the port is never terminated.
+`2 - START` does not assume a `python` on PATH. Order:
 
-Stopping the proxy cuts every request in flight through it, including a Vibe
-turn that is mid-answer and any app relying on the redirect. Stop it when idle,
-not while something is running.
+1. `%USERPROFILE%\.vibe\apikey-mitm\python\python.exe` — an explicit copy.
+2. `%USERPROFILE%\scoop\apps\python\current\python.exe`
+3. `%USERPROFILE%\scoop\shims\python.exe`
+4. `%USERPROFILE%\.local\bin\python.exe`
+5. any `%LOCALAPPDATA%\Programs\Python\Python3*\python.exe`
+6. `where python`
+
+A path containing `WindowsApps` is rejected: that is the Microsoft Store stub,
+which opens the Store instead of running the script. On a machine with no usable
+interpreter, drop one at `%USERPROFILE%\.vibe\apikey-mitm\python\python.exe`.
+
+## Guards
+
+- `2 - START` refuses to run when `proxy.py` or the hosts entry is missing: a
+  proxy with no redirect receives no traffic.
+- `2 - START` exits without starting a second copy when port 443 is already held
+  by python, and refuses to run when another program holds it.
+- `3 - STOP` refuses to kill a process on port 443 whose image name does not
+  start with `python`, so an unrelated service that grabbed the port is never
+  terminated.
+
+Stopping the proxy cuts every request in flight through it, including a Vibe turn
+that is mid-answer. Stop it when idle, not while something is running.
 
 ## Order
 

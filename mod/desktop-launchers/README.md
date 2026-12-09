@@ -16,9 +16,22 @@ Launchers 1 and 4 re-launch themselves through `Start-Process -Verb RunAs` when
 the window is not elevated, so the UAC prompt appears on their own.
 
 `2 - START` refuses to start when the hosts entry is missing, because a proxy
-with no redirect receives no traffic. `3 - STOP` refuses to kill a process on
-port 443 whose image name does not start with `python`, so an unrelated service
-that grabbed the port is never terminated.
+with no redirect receives no traffic. It also resolves python in this order:
+`%USERPROFILE%\.vibepikey-mitm\python\python.exe`, scoop
+(`scooppps\python\current\python.exe`, then `scoop\shims\python.exe`),
+`%USERPROFILE%\.localin\python.exe`, any `%LOCALAPPDATA%\Programs\Python\Python3*`,
+then `where python`. A path under `WindowsApps` is rejected: that is the Microsoft
+Store stub, which opens the Store instead of running the script. On a machine with
+no usable interpreter, drop one at `%USERPROFILE%\.vibepikey-mitm\python\python.exe`.
+
+`2 - START` exits without starting a second copy when port 443 is already held by
+python, and refuses to run when another program holds it. `3 - STOP` refuses to
+kill a process on port 443 whose image name does not start with `python`, so an
+unrelated service that grabbed the port is never terminated.
+
+Stopping the proxy cuts every request in flight through it, including a Vibe
+turn that is mid-answer and any app relying on the redirect. Stop it when idle,
+not while something is running.
 
 ## Order
 

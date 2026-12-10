@@ -12,14 +12,20 @@ not lend that token to another origin. So the origin stays real
 Needs a hosts entry `127.0.0.1 api.mistral.ai` and this proxy's CA in the
 machine trust store. Upstream is reached through a public resolver over UDP,
 because system DNS now points back here. Never prints key material.
+
+Each connection's TLS handshake runs on its own worker thread with a deadline,
+so a client that connects and never speaks is dropped (and written to proxy.log)
+instead of stalling every other client.
 """
 
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import http.client
 import json
+import logging
 import os
 import random
 import socket
@@ -29,6 +35,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 HOST_NAME = "api.mistral.ai"
@@ -51,6 +58,11 @@ DEFAULT_ROUTES = {
 MAX_REQUEST_BYTES = 64 * 1024 * 1024
 IP_TTL_S = 600.0
 DNS_SERVERS = ("1.1.1.1", "8.8.8.8")
+HANDSHAKE_TIMEOUT_S = 15.0
+CLIENT_TIMEOUT_S = 300.0
+LOG_PATH = Path(__file__).resolve().parent / "proxy.log"
+LOG = logging.getLogger("apikey-mitm")
+_LOG_LOCK = threading.Lock()
 
 
 def dotenv_value(path: Path, name: str) -> str | None:
@@ -76,6 +88,88 @@ def fingerprint(key: str | None) -> str:
     if not key:
         return "none"
     return hashlib.sha256(key.encode()).hexdigest()[:8]
+
+
+def note(message: str) -> None:
+    """Record an abnormal event in proxy.log, next to this file. No key material."""
+    try:
+        with _LOG_LOCK:
+            if not LOG.handlers:
+                handler = RotatingFileHandler(LOG_PATH, maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+                handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+                LOG.addHandler(handler)
+                LOG.setLevel(logging.INFO)
+                LOG.propagate = False
+        LOG.info(message)
+    except OSError:
+        pass
+
+
+class _TcpRow(ctypes.Structure):
+    """MIB_TCPROW_OWNER_PID: one line of the system TCP table."""
+
+    _fields_ = [(name, ctypes.c_uint32) for name in
+                ("state", "local_addr", "local_port", "remote_addr", "remote_port", "pid")]
+
+
+def _tcp_table() -> ctypes.Array:
+    """The system's TCP connections with owning PIDs (GetExtendedTcpTable)."""
+    from ctypes import wintypes
+
+    get_table = ctypes.WinDLL("iphlpapi").GetExtendedTcpTable
+    get_table.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), wintypes.BOOL,
+                          wintypes.ULONG, ctypes.c_int, wintypes.ULONG]
+    get_table.restype = wintypes.DWORD
+    size = wintypes.DWORD()
+    for _ in range(4):
+        table = ctypes.create_string_buffer(size.value or 1)
+        code = get_table(table, ctypes.byref(size), False, socket.AF_INET, 5, 0)
+        if code == 0:
+            return table
+        if code != 122:  # ERROR_INSUFFICIENT_BUFFER
+            break
+    raise OSError(f"GetExtendedTcpTable failed: {code}")
+
+
+def _process_name(pid: int) -> str:
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                    ctypes.POINTER(wintypes.DWORD)]
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return f"pid {pid}"
+    try:
+        size = wintypes.DWORD(1024)
+        path = ctypes.create_unicode_buffer(size.value)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size)):
+            return f"pid {pid} {Path(path.value).name}"
+        return f"pid {pid}"
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def peer_process(port: int, server_port: int) -> str:
+    """PID and image name of the local process on the client end of a loopback
+    connection to this proxy, so a client that never speaks can be identified."""
+    if sys.platform != "win32":
+        return "unknown process"
+    try:
+        table = _tcp_table()
+        loopback = int.from_bytes(socket.inet_aton("127.0.0.1"), "little")
+        rows = ctypes.cast(ctypes.addressof(table) + ctypes.sizeof(ctypes.c_uint32), ctypes.POINTER(_TcpRow))
+        for index in range(ctypes.c_uint32.from_buffer(table).value):
+            row = rows[index]
+            if (row.local_addr == loopback and row.remote_addr == loopback
+                    and socket.ntohs(row.local_port & 0xFFFF) == port
+                    and socket.ntohs(row.remote_port & 0xFFFF) == server_port):
+                return _process_name(row.pid)
+    except Exception:
+        return "unknown process"
+    return "no process found"
 
 
 class KeySource:
@@ -191,9 +285,36 @@ class Handler(BaseHTTPRequestHandler):
     resolver: Resolver
     client_context: ssl.SSLContext
     timeout_s: float = 900.0
+    timeout = CLIENT_TIMEOUT_S
 
     def log_message(self, fmt: str, *args: object) -> None:
         return
+
+    def setup(self) -> None:
+        super().setup()
+        self.tls_ready = False
+        # On the accept thread this handshake blocked every other client until
+        # this one spoke or went away. Here it only occupies this worker.
+        self.connection.settimeout(HANDSHAKE_TIMEOUT_S)
+        try:
+            self.connection.do_handshake()
+        except TimeoutError as error:
+            # A client that connected and then went silent: the stall that used to
+            # freeze every other client. Name it so its source can be found.
+            peer = self.client_address[1]
+            note(f"dropped client port {peer} that never completed TLS "
+                 f"({peer_process(peer, self.server.server_address[1])}): {error!r}")
+            self.close_connection = True
+        except OSError:
+            # Client gave up or spoke something other than TLS: drop it quietly.
+            self.close_connection = True
+        else:
+            self.connection.settimeout(self.timeout)
+            self.tls_ready = True
+
+    def handle(self) -> None:
+        if self.tls_ready:
+            super().handle()
 
     def _read_body(self) -> bytes:
         encoding = (self.headers.get("Transfer-Encoding") or "").lower()
@@ -273,6 +394,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             address = self.resolver.address()
         except Exception as error:
+            note(f"cannot resolve upstream: {error!r}")
             self.send_error(502, f"proxy: cannot resolve upstream: {type(error).__name__}")
             return
 
@@ -310,6 +432,7 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as error:
+            note(f"upstream error on {method} {self.path}: {error!r}")
             if not self.wfile.closed:
                 try:
                     self.send_error(502, f"proxy: upstream error: {type(error).__name__}")
@@ -335,6 +458,11 @@ class Handler(BaseHTTPRequestHandler):
         self._forward("DELETE")
 
 
+class ProxyServer(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128
+
+
 def build_server(args: argparse.Namespace) -> ThreadingHTTPServer:
     here = Path(__file__).resolve().parent
     certs = Path(args.certs).expanduser() if args.certs else here / "certs"
@@ -346,9 +474,11 @@ def build_server(args: argparse.Namespace) -> ThreadingHTTPServer:
     Handler.client_context = ssl.create_default_context()
     Handler.timeout_s = args.timeout
 
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
-    server.daemon_threads = True
-    server.socket = server_context.wrap_socket(server.socket, server_side=True)
+    server = ProxyServer((args.host, args.port), Handler)
+    # Handshakes are done by Handler.setup on the worker thread, never on the
+    # thread that accepts connections.
+    server.socket = server_context.wrap_socket(server.socket, server_side=True,
+                                               do_handshake_on_connect=False)
     return server
 
 
@@ -393,6 +523,7 @@ def main(argv: list[str] | None = None) -> int:
         f"(marked requests billed to key {fingerprint(key)})",
         flush=True,
     )
+    note(f"listening on https://{args.host}:{args.port} -> https://{HOST_NAME}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

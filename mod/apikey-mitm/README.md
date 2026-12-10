@@ -23,6 +23,7 @@ How: keep the origin real and intercept it.
 | File | Role |
 | --- | --- |
 | `proxy.py` | TLS interceptor, `127.0.0.1:443`, upstream via public DNS over UDP |
+| `proxy.log` | Abnormal events only: a client that never completes its TLS handshake (with its PID and image name), upstream and resolver errors; rotates at 1 MB |
 | `make_certs.py` | mints `certs/` (CA + `api.mistral.ai` leaf) with Git's openssl |
 | `certs/ca.crt`, `certs/ca.key` | interception CA — **the private key is the sensitive part** |
 | `certs/leaf.key`, `certs/chain.pem` | leaf certificate served by the proxy |
